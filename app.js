@@ -78,8 +78,92 @@ function detail(p){
  <div class="related"><h2>相关项目</h2><div class="cards grid">${p.related.map(id=>card(get(id))).join('')}</div></div>`;
  demo(p.id)
 }
+let disposeDemo;
+function pawDemo(box){
+ const voices=[
+  {name:'招呼',tones:[[460,710],[680,980]]},
+  {name:'撒娇',tones:[[600,940],[940,430],[530,370]]},
+  {name:'疑惑',tones:[[340,290],[330,820]]},
+  {name:'抗议',tones:[[260,140],[225,120],[180,95]]}
+ ];
+ box.innerHTML='<div class="paw">'+voices.map(v=>'<button aria-pressed="false">'+v.name+'</button>').join('')+
+  '<button class="palm" aria-label="停止播放">停止</button></div>'+
+  '<output aria-live="polite"></output><div class="buttons"><button class="secondary change"></button><button class="secondary restore">恢复默认</button></div>'+
+  '<input type="file" accept="audio/*" hidden><small>音频仅在本机试听，离开项目页后清除。</small>';
+ const pads=box.querySelectorAll('.paw button:not(.palm)'),out=box.querySelector('output');
+ const picker=box.querySelector('input'),change=box.querySelector('.change'),restore=box.querySelector('.restore');
+ let selected=0,ctx,current;
+ function stop(){
+  if(current){current.onended=null;current.stop();current.disconnect();current=null}
+  pads.forEach(btn=>btn.classList.remove('playing'));
+ }
+ function select(i){
+  stop();
+  selected=i;
+  pads.forEach((btn,j)=>btn.setAttribute('aria-pressed',i===j));
+  const v=voices[i];
+  change.textContent='替换「'+v.name+'」';
+  restore.disabled=!v.clip;
+  out.textContent=v.name+' · '+(v.file||'默认音效');
+ }
+ // Short pitch sweeps give each pad a distinct call without loading external audio.
+ function chirp(tones){
+  const duration=.19,rate=ctx.sampleRate;
+  const buf=ctx.createBuffer(1,Math.ceil(rate*duration*tones.length),rate);
+  const samples=buf.getChannelData(0);
+  let phase=0;
+  for(let j=0;j<samples.length;j++){
+   const t=j/rate/duration, [start,end]=tones[Math.floor(t)],fraction=t%1;
+   phase+=2*Math.PI*(start+(end-start)*fraction)/rate;
+   samples[j]=.25*Math.sin(Math.PI*fraction)**2*(Math.sin(phase)+.19*Math.sin(2*phase));
+  }
+  return buf;
+ }
+ function audio(){
+  ctx??=new AudioContext();
+  if(ctx.state==='suspended')ctx.resume().catch(()=>{out.textContent='请允许浏览器播放音频'});
+  return ctx;
+ }
+ function play(i){
+  select(i);
+  try{
+   current=audio().createBufferSource();
+   const v=voices[i];
+   current.buffer=v.clip||chirp(v.tones);
+   current.connect(ctx.destination);
+   pads[i].classList.add('playing');
+   current.onended=stop;
+   current.start();
+  }catch{stop();out.textContent='当前浏览器无法播放音频'}
+ }
+ pads.forEach((btn,i)=>btn.onclick=()=>play(i));
+ box.querySelector('.palm').onclick=()=>{stop();out.textContent='已停止播放'};
+ change.onclick=()=>picker.click();
+ picker.onchange=async()=>{
+  const file=picker.files[0];
+  if(!file)return;
+  picker.value='';
+  stop();
+  if(file.size>5*1024*1024){out.textContent='请选择 5 MB 以内的音频';return}
+  const i=selected;
+  change.disabled=true;
+  out.textContent='正在读取音频…';
+  try{
+   const clip=await audio().decodeAudioData(await file.arrayBuffer());
+   voices[i].clip=clip;
+   voices[i].file=file.name;
+   if(selected===i)select(i);
+  }catch{out.textContent='无法读取，请换一个 MP3 或 WAV 文件'}
+  finally{change.disabled=false}
+ };
+ restore.onclick=()=>{delete voices[selected].file;delete voices[selected].clip;select(selected)};
+ disposeDemo=()=>{stop();ctx?.close()};
+ select(0);
+}
+
 function demo(id){
  let box=$('#demo');
+ if(id==='pawvoice')return pawDemo(box);
  if(id==='focus'){
  box.innerHTML='<output id="time">25:00</output><input type="range" aria-label="计时分钟数" min="1" max="60" value="25"><div class="buttons"><button class="cta">开始</button><button class="secondary">复位</button></div>';
  let range=box.querySelector('input'),start=box.querySelector('.cta'),left=1500,end=0;
@@ -112,9 +196,9 @@ function demo(id){
  box.querySelector('.reset').onclick=()=>{sel=[];show()};show()
  }
 }
-function journal(){app.innerHTML=`<section class="reading"><h1>开发日志</h1>${logs.map(l=>`<a class="post" href="#log/${l.id}"><img alt="" src="${pic(get(l.project))}"><div><small>2026.12.16　·　${l.tag}</small><h2>${l.title}</h2><p>${l.summary}</p></div></a>`).join('')}</section>`}
+function journal(){app.innerHTML=`<section class="reading"><h1>开发日志</h1>${logs.map(l=>`<a class="post" href="#log/${l.id}"><img alt="" src="${pic(get(l.project))}"><div><small>${l.date||'2026.12.16'}　·　${l.tag}</small><h2>${l.title}</h2><p>${l.summary}</p></div></a>`).join('')}</section>`}
 function read(l){
- app.innerHTML=crumb(l.title,'journal','开发日志')+`<article class="reading essay"><small>2026.12.16　·　${l.tag}</small><h1>${l.title}</h1>${l.body.map(t=>'<p>'+t+'</p>').join('')}<a class="cta" href="#project/${l.project}">${icon('cube')}查看${get(l.project).title}</a></article>`
+ app.innerHTML=crumb(l.title,'journal','开发日志')+`<article class="reading essay"><small>${l.date||'2026.12.16'}　·　${l.tag}</small><h1>${l.title}</h1>${l.body.map(t=>'<p>'+t+'</p>').join('')}<a class="cta" href="#project/${l.project}">${icon('cube')}查看${get(l.project).title}</a></article>`
 }
 function about(){
  app.innerHTML=`<article class="reading essay"><img class="brand" alt="" src="./assets/pin.svg"><h1>关于引脚工坊</h1>
@@ -126,6 +210,7 @@ function about(){
 }
 function closeNav(){$('header').classList.remove('menu');$('#menu').setAttribute('aria-expanded','false')}
 function route(){
+ disposeDemo?.();disposeDemo=null;
  clearInterval(interval);clearTimeout(timer);closeNav();
  let [key,id]=(location.hash.slice(1)||'home').split('/');let p=get(id),l=logs.find(x=>x.id===id);page=key;
  if(!['home','saved'].includes(key)){q.value='';$('header').classList.remove('searching')}

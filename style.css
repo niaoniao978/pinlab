@@ -230,3 +230,16 @@ output{display:block;font-weight:700;text-align:center;font-size:1.18rem;padding
 }
 @media(max-width:360px){.hero-hug{height:401px}.hero-hug .scene img{width:166%;right:-14%}.copy p{font-size:.88rem}}
 @media(min-width:761px){.copy p{text-wrap:balance}}
+
+/* PawVoice */
+.paw{display:grid;grid-template-columns:repeat(4,1fr);gap:5%;max-width:305px;margin:30px auto 10px;align-items:start}
+.paw button{background:#ffd4dd;color:#65283d;aspect-ratio: .86;border-radius:52% 52% 48% 48%;box-shadow:inset 0 -4px #b6557325;font-size:.94rem;font-weight:650}
+.paw button:first-child,.paw button:nth-child(4){position:relative;top:48%}
+.paw button[aria-pressed=true]{outline:2px solid #ac4b69;outline-offset:3px}
+.paw button:focus-visible{outline:3px solid #161a21;outline-offset:3px}
+.paw button.playing,.paw button:active{background:#8b3452;color:#fff;box-shadow:none}
+.paw button.palm{grid-column:2/4;aspect-ratio:1.85;margin-top:10%;border-radius:50% 50% 36% 36% / 68% 68% 32% 32%}
+.paw+output{font-size:1rem;overflow-wrap:anywhere}
+.paw~small{display:block;text-align:center;margin-top:15px;line-height:1.6}
+.paw~.buttons .secondary{font-size:.89rem;padding:0 12px}
+.paw~.buttons :disabled{opacity:.58;cursor:default}
