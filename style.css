@@ -243,3 +243,19 @@ output{display:block;font-weight:700;text-align:center;font-size:1.18rem;padding
 .paw~small{display:block;text-align:center;margin-top:15px;line-height:1.6}
 .paw~.buttons .secondary{font-size:.89rem;padding:0 12px}
 .paw~.buttons :disabled{opacity:.58;cursor:default}
+
+/* Bench demos */
+.meter{background:#162135;color:white;border-radius:15px;padding:19px 9%;margin-top:20px;font-variant-numeric:tabular-nums}
+.meter output{padding:0;color:#7becd7;font-size:1rem}
+.meter strong{display:block;color:white;font-size:clamp(1.6rem,4vw,2.2rem);margin-bottom:4px}
+.scale{height:16px;margin:20px 0 6px;background:repeating-linear-gradient(to right,#7788a1 0 1px,transparent 1px 5%),linear-gradient(90deg,transparent 45%,#4ee0c440 45% 55%,transparent 55%);position:relative;border-right:1px solid #7788a1}
+.scale i{position:absolute;top:-5px;width:4px;height:24px;transform:translateX(-50%);background:#ff9964;border-radius:3px}
+.ticks{display:flex;justify-content:space-between;font-size:.875rem;color:#d6deea}
+#demo .meter+input{margin:14px 0 18px;height:30px}
+.maglev{display:block;margin:auto;width:100%;max-width:340px;touch-action:none;cursor:grab;border-radius:14px}
+.maglev:active{cursor:grabbing}
+.maglev .puck{filter:drop-shadow(0 4px 4px #16213540)}
+.maglev+output{font-size:1.05rem;padding:14px 0 20px}
+.maglev~.buttons button{padding:0 14px}
+.maglev~.buttons [aria-pressed=true]{background:#253247;color:white}
+@media(max-width:460px){#demo .choices button{padding:0 13px}.maglev~.buttons button{padding:0 10px}}

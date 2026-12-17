@@ -46,7 +46,10 @@ function library(){
  $('#title').textContent=mine?'我的收藏':term?'搜索结果':'探索项目';
  let list=projects.filter(p=>(!mine||saved.has(p.id))&&(category==='全部'||category===p.cat)&&term.split(/\s+/).every(w=>[p.title,p.intro,p.cat,p.stage,...p.tags,...p.specs.flat()].join(' ').toLowerCase().includes(w)));
  if(sort==='az')list.sort((a,b)=>a.title.localeCompare(b.title,'zh-CN'));
- if(sort==='stage')list.sort((a,b)=>['数值仿真','交互原型','方案设计','概念设计'].indexOf(a.stage)-['数值仿真','交互原型','方案设计','概念设计'].indexOf(b.stage));
+ if(sort==='stage'){
+  const stages=['研发中','数值仿真','交互原型','方案设计','概念设计'];
+  list.sort((a,b)=>stages.indexOf(a.stage)-stages.indexOf(b.stage))
+ }
  $('#amount').textContent=list.length;
  document.querySelectorAll('[data-filter]').forEach(btn=>btn.setAttribute('aria-pressed',category===btn.dataset.filter));
  document.querySelectorAll('[data-view]').forEach(btn=>btn.setAttribute('aria-pressed',view===btn.dataset.view));
@@ -71,7 +74,7 @@ function detail(p){
  <section class="summary"><div class="meta"><span>${p.cat}</span><b></b>${p.stage}</div><h1>${p.title}</h1>
  <p>${p.intro}</p><dl>${p.specs.map(x=>`<div><dt>${x[0]}</dt><dd>${x[1]}</dd></div>`).join('')}</dl>
  <div class="buttons"><a class="cta" href="./files/${p.id}.zip" download>${icon('download')}下载资料</a>${fav(p,true)}<button class="secondary" data-share aria-label="复制项目链接">${icon('share')}</button></div>
- <small>${p.id==='field'?'含 Python 计算脚本、CSV 数据和模型说明':'含设计笔记与交互测试表，暂无制板文件'}</small></section></article>
+ <small>${p.id==='field'?'含 Python 计算脚本、CSV 数据和模型说明':p.stage==='研发中'?'含设计笔记和测试记录表，不含工程文件及固件':'含设计笔记与交互测试表，暂无制板文件'}</small></section></article>
  <div class="columns"><section><h2>设计笔记</h2>${p.notes.map(n=>`<h3>${n[0]}</h3><p>${n[1]}</p>`).join('')}
  ${logs.filter(l=>l.project===p.id).map(l=>`<a class="inline" href="#log/${l.id}">阅读日志 · ${l.title}</a>`).join('')}</section>
  <section class="demo"><h2>${icon('pulse')}${p.id==='field'?'仿真数据':'交互演示'}</h2><p>${p.demo}</p><div id="demo"></div></section></div>
@@ -161,8 +164,126 @@ function pawDemo(box){
  select(0);
 }
 
+function pitchDemo(box){
+ const notes=['C4','E4','G4','A4'],steps=[-9,-5,-2,0];
+ box.innerHTML=`<div class="choices">${notes.map(n=>'<button>'+n+'</button>').join('')}</div>
+ <div class="meter"><output></output><div class="scale"><i></i></div>
+ <div class="ticks"><span>−50</span><span>0</span><span>+50</span></div></div>
+ <input type="range" min="-50" max="50" value="22" aria-label="音高偏差（音分）">
+ <div class="buttons"><button class="cta">对比试听</button><button class="secondary">归零</button></div>`;
+ const slider=box.querySelector('input'),play=box.querySelector('.cta'),keys=box.querySelectorAll('.choices button');
+ let target=3,base,freq,ctx,tones=[];
+ function stop(){
+  for(const tone of tones){tone.onended=null;tone.stop()}
+  tones=[];play.textContent='对比试听'
+ }
+ function update(){
+  stop();
+  const cents=Number(slider.value);
+  base=440*2**(steps[target]/12);
+  freq=base*2**(cents/1200);
+  const label=Math.abs(cents)<=5?'准':cents>0?'偏高':'偏低';
+  const offset=(cents>0?'+':'')+cents+' 音分';
+  slider.setAttribute('aria-valuetext',offset);
+  keys.forEach((b,i)=>b.setAttribute('aria-pressed',i===target));
+  box.querySelector('.scale i').style.left=(50+cents)+'%';
+  box.querySelector('output').innerHTML='<strong>'+freq.toFixed(2)+' Hz</strong>'+label+' · '+offset;
+ }
+ keys.forEach((b,i)=>b.onclick=()=>{target=i;update()});
+ box.querySelector('.secondary').onclick=()=>{slider.value=0;update()};
+ slider.oninput=update;
+ play.onclick=async()=>{
+  if(tones.length)return stop();
+  try{
+   ctx??=new AudioContext();
+   await ctx.resume();
+   if(!box.isConnected||tones.length)return;
+   const now=ctx.currentTime;
+   for(const [i,hz] of [base,freq].entries()){
+    const osc=ctx.createOscillator(),gain=ctx.createGain(),t=now+i*.85;
+    osc.frequency.value=hz;
+    gain.gain.setValueAtTime(0,t);
+    gain.gain.linearRampToValueAtTime(.13,t+.025);
+    gain.gain.setValueAtTime(.13,t+.61);
+    gain.gain.linearRampToValueAtTime(0,t+.68);
+    osc.connect(gain).connect(ctx.destination);
+    osc.start(t);osc.stop(t+.7);tones.push(osc)
+   }
+   play.textContent='停止试听';
+   tones[1].onended=()=>{tones=[];play.textContent='对比试听'}
+  }catch{stop();message('请检查浏览器的音频播放权限')}
+ };
+ disposeDemo=()=>{stop();ctx?.close()};
+ update()
+}
+function maglevDemo(box){
+ box.innerHTML=`<svg class="maglev" viewBox="-140 -104 280 208" role="group" tabindex="0" aria-label="浮子俯视图，用方向键移动，松开后自动纠偏">
+ <circle r="92" fill="#263044"/><circle r="76" fill="#e0e7f0"/>
+ ${[0,90,180,270].map(a=>'<g transform="rotate('+a+')"><circle cy="53" r="19" fill="#ae5325"/><circle cy="53" r="14" fill="none" stroke="#fda363" stroke-width="6"/><circle cy="53" r="8" fill="#687282"/></g>').join('')}
+ <path d="M-121 0H121M0 -98V98" stroke="#8190a5" stroke-dasharray="3 4"/>
+ <circle class="puck" r="24" fill="#fff" stroke="#acbccd" stroke-width="2"/>
+ <path class="force" stroke="#f2551d" stroke-width="3.5" fill="none" stroke-linecap="round" stroke-linejoin="round"/>
+ </svg><output></output><div class="buttons"><button class="cta">轻推浮子</button><button class="secondary" aria-pressed="true">自动纠偏开</button></div>`;
+ const board=box.querySelector('svg'),toggle=box.querySelector('.secondary');
+ let x=0,y=0,active=true,raf,hold,drag=null;
+ function cancelReturn(){
+  cancelAnimationFrame(raf);
+  clearTimeout(hold)
+ }
+ function draw(){
+  const r=Math.hypot(x,y),arrow=box.querySelector('.force');
+  box.querySelector('.puck').setAttribute('transform','translate('+x+' '+y+')');
+  arrow.setAttribute('transform','translate('+x+' '+y+') rotate('+Math.atan2(-y,-x)*180/Math.PI+')');
+  arrow.setAttribute('d',active&&r>10?'M0 0H'+r+'m-6 -5 6 5 -6 5':'');
+  const direction=(x>1?'左':x< -1?'右':'')+(y>1?'上':y< -1?'下':'');
+  box.querySelector('output').textContent=!direction?'浮子居中':active?'向'+direction+'纠偏':'纠偏已关 · 保留偏移'
+ }
+ function move(a,b){
+  cancelReturn();
+  const scale=Math.max(1,Math.hypot(a,b)/66);
+  x=a/scale;y=b/scale;draw()
+ }
+ function release(){
+  cancelReturn();
+  if(!active||drag!==null)return;
+  if(matchMedia('(prefers-reduced-motion: reduce)').matches){
+   hold=setTimeout(()=>move(0,0),1400);
+   return
+  }
+  const a=x,b=y,start=performance.now();
+  function frame(t){
+   const u=Math.min(1,Math.max(0,(t-start)/1450));
+   // Illustrative return curve, independent of hardware tuning.
+   const k=(1-u)**2*(1+2*u);
+   x=a*k;y=b*k;draw();
+   if(u<1)raf=requestAnimationFrame(frame)
+  }
+  raf=requestAnimationFrame(frame)
+ }
+ function point(e){
+  if(e.pointerId!==drag)return;
+  const p=new DOMPoint(e.clientX,e.clientY).matrixTransform(board.getScreenCTM().inverse());
+  move(p.x,p.y)
+ }
+ board.onpointerdown=e=>{drag=e.pointerId;board.setPointerCapture(drag);point(e)};
+ board.onpointermove=point;
+ board.onlostpointercapture=e=>{if(e.pointerId===drag){drag=null;release()}};
+ const directions={ArrowLeft:[-15,0],ArrowRight:[15,0],ArrowUp:[0,-15],ArrowDown:[0,15]};
+ board.onkeydown=e=>{const dir=directions[e.key];if(dir){e.preventDefault();move(x+dir[0],y+dir[1])}};
+ board.onkeyup=e=>{if(directions[e.key])release()};
+ board.onblur=release;
+ box.querySelector('.cta').onclick=()=>{move(54,-32);release()};
+ toggle.onclick=()=>{
+  active=!active;toggle.setAttribute('aria-pressed',active);
+  toggle.textContent=active?'自动纠偏开':'自动纠偏关';draw();release()
+ };
+ disposeDemo=cancelReturn;
+ draw()
+}
 function demo(id){
  let box=$('#demo');
+ if(id==='pitch')return pitchDemo(box);
+ if(id==='maglev')return maglevDemo(box);
  if(id==='pawvoice')return pawDemo(box);
  if(id==='focus'){
  box.innerHTML='<output id="time">25:00</output><input type="range" aria-label="计时分钟数" min="1" max="60" value="25"><div class="buttons"><button class="cta">开始</button><button class="secondary">复位</button></div>';
